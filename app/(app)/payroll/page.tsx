@@ -8,7 +8,7 @@ export default function Payroll() {
   const [emps, setEmps] = useState<any[]>([]), [inp, setInp] = useState<any>({}), [rows, setRows] = useState<any[]>([]), [run, setRun] = useState<any>(null), [msg, setMsg] = useState('');
   useEffect(() => { if (!isAdmin) return; (async () => {
     let q = supabase.from('employees').select('*').order('full_name'); if (branch !== 'all') q = q.eq('branch_id', branch);
-    const { data } = await q; const start = new Date(y, m - 1, 1); setEmps((data || []).filter((e: any) => !e.last_day || new Date(e.last_day) >= start));
+    const { data } = await q; const start = new Date(y, m - 1, 1); const end = new Date(y, m, 0); setEmps((data || []).filter((e: any) => (!e.last_day || new Date(e.last_day) >= start) && (!e.start_date || new Date(e.start_date) <= end)));
     const { data: r } = await supabase.from('payroll_runs').select('*').eq('period_year', y).eq('period_month', m).is('branch_id', null).maybeSingle(); setRun(r); setRows([]); setMsg('');
   })(); }, [y, m, branch, isAdmin]);
   if (!isAdmin) return <p>Admins only.</p>;
@@ -20,9 +20,9 @@ export default function Payroll() {
     const { data: prev } = await supabase.from('payslips').select('employee_id,gross,epf_ee,pcb,zakat,payroll_runs!inner(period_year,period_month)').eq('payroll_runs.period_year', y).lt('payroll_runs.period_month', m);
     const ytd: any = {}; (prev || []).forEach((p: any) => { const o = (ytd[p.employee_id] ||= { g: 0, k: 0, p: 0, z: 0 }); o.g += +p.gross; o.k += +p.epf_ee; o.p += +p.pcb; o.z += +p.zakat; });
     setRows(emps.map(e => { const i = inp[e.id] || {}; const t = ytd[e.id] || { g: 0, k: 0, p: 0, z: 0 };
-      const kids = (e.children || []).map((c: any) => ({ under18: c.age < 18, tertiary: c.age >= 18 && c.studying, oku: c.oku }));
+      const kids = (e.children || []).map((c: any) => { const under18 = c.band ? c.band === 'Under 18' : (c.age ?? 0) < 18; return { under18, tertiary: !under18 && !!c.studying, oku: !!c.oku, share: (c.pcb_pct ?? 100) / 100 }; });
       const res = calcMonthlyPayslip({ basic: +e.basic_salary, additions: +(i.add || 0), unpaidLeaveDays: +(i.days || 0), otherDeductions: +(i.ded || 0), age: ageOn(e.dob, new Date(y, m - 1, 28)), epfContributing: e.epf_contributing, epfEmployeeRate: +e.epf_employee_rate, voluntaryEmployeeRate: +e.epf_vol_employee_rate, voluntaryEmployerRate: +e.epf_vol_employer_rate, socso: e.socso_category, eisContributing: e.eis_contributing, hrdfSubject: e.hrdf_subject, zakat: +(i.zakat || 0),
-        pcb: { ytdGross: t.g, ytdEpf: t.k, remainingMonths: 12 - m, spouseNotWorking: e.marital_status === 'Married' && e.spouse_employment !== 'Working', children: kids, ytdPcbPaid: t.p, ytdZakat: t.z } }, S);
+        pcb: { ytdGross: t.g, ytdEpf: t.k, remainingMonths: 12 - m, spouseNotWorking: e.marital_status === 'Married' && /^(unemployed|not working|no)/i.test(String(e.spouse_employment || '')), children: kids, ytdPcbPaid: t.p, ytdZakat: t.z } }, S);
       return { e, i, res }; }));
   }
   async function save(final: boolean) {

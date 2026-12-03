@@ -30,7 +30,7 @@ You need: a free GitHub account, a free Supabase account, a free Vercel account.
 3. Open your website and sign in.
 
 ## Step 5 — First-time use
-1. **Employees → Import XLSX/CSV**: upload PayrollPanda `Employees.xlsx` → check the preview → **Confirm import**.
+1. **Employees → Import XLSX/CSV**: upload PayrollPanda `Employees.xlsx` → check the preview (it shows how many are active / archived) → **Confirm import**. Active, Archived and All tabs, search, Edit, Archive, Restore and Delete are on that page. People with payslips cannot be deleted (payroll records must be kept) — archive them instead.
 2. **Settings → Company Settings**: fill EPF/SOCSO/HRDF numbers (E-number is pre-filled). **Payroll Settings → Save rates** once so rates are stored.
 3. **Payroll**: pick month → enter unpaid-leave days/additions → **Calculate** → **Save draft** → compare with PayrollPanda → **Finalize**.
 4. **Staff logins**: create each in Supabase Authentication → Users, then **Settings → Manage Users**: paste the UID, pick role *User* and link the employee. Staff then see only their own dashboard and payslips.
@@ -38,11 +38,15 @@ You need: a free GitHub account, a free Supabase account, a free Vercel account.
 
 
 ## Troubleshooting (read this first if something does not work)
+- **Import stops, or "column … does not exist" / "import_key"**: run `supabase/patch3_employees_forms.sql` in the Supabase SQL Editor (safe to repeat), then import again.
 - **"permission denied for table companies"** (or any "permission denied for table …"): Supabase → SQL Editor → paste ALL of `supabase/fix_permissions.sql` → Run. Safe to run again, never deletes data. Then press **Try again** in the app.
 - **"Your login has no profile yet"**: the screen shows the exact SQL (with your UID) to run once.
 - **Staff cannot see payslips**: the same `fix_permissions.sql` repairs this. Payslips only appear after the admin presses **Finalize**.
 - **White page / "not connected to the database"**: add the two Environment Variables in Vercel, then **Redeploy** (changing variables does not apply until you redeploy).
 - Settings pages: use the tabs at the top of Settings, or the sidebar. Every Save now shows either "Saved." or the real error text.
+
+## Forms
+Forms → click a form → **Upload file(s)**. Files are stored privately in Supabase Storage (bucket `forms`, admins only, 20 MB each). Needs `supabase/patch3_employees_forms.sql` to have been run once.
 
 ## Updating later
 Edit a file on GitHub (or upload a new version) → Vercel redeploys automatically.

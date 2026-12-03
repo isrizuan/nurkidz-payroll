@@ -104,7 +104,7 @@ export interface PCBInput {
   currentEpf: number;      // K1
   remainingMonths: number; // n  – months left AFTER the current month
   spouseNotWorking: boolean;
-  children: { under18?: boolean; tertiary?: boolean; oku?: boolean }[];
+  children: { under18?: boolean; tertiary?: boolean; oku?: boolean; share?: number }[];
   otherRelief?: number;    // ΣLP + LP1 (SOCSO/EIS up to RM350, lifestyle, insurance, …)
   ytdZakat?: number; monthZakat?: number; ytdPcbPaid?: number;
 }
@@ -130,9 +130,10 @@ export function calcPCB(i: PCBInput, s = DEFAULT_SETTINGS) {
   const y2 = (i.currentGross - K2) * n;         // Y2 - [K2 × n]; Y2 = Y1 estimated per remaining month
   const D = s.pcb.individualRelief;
   const S = i.spouseNotWorking ? s.pcb.spouseRelief : 0;
+  // Child relief: under 18 -> RM2,000; 18+ in diploma/degree -> RM8,000; disabled -> RM6,000 (RM14,000 if studying). 18+ not studying -> none.
   const QC = i.children.reduce((a, c) =>
-    a + (c.oku ? (c.tertiary ? s.pcb.childOkuTertiaryRelief : s.pcb.childOkuRelief)
-         : c.tertiary ? s.pcb.childTertiaryRelief : s.pcb.childRelief), 0);
+    a + (c.share ?? 1) * (c.oku ? (c.tertiary ? s.pcb.childOkuTertiaryRelief : s.pcb.childOkuRelief)
+         : c.tertiary ? s.pcb.childTertiaryRelief : c.under18 ? s.pcb.childRelief : 0), 0);
   const P = sumYK + y1k1 + y2 - (D + S + QC + (i.otherRelief ?? 0));
   const chargeable = Math.max(P, 0);
   const rebate = chargeable <= s.pcb.rebateChargeableLimit ? s.pcb.lowIncomeRebate * (S > 0 ? 2 : 1) : 0;
