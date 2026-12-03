@@ -11,16 +11,18 @@ export default function Employees() {
   useEffect(() => { if (isAdmin) load(); }, [branch, isAdmin]);
   if (!isAdmin) return <p>Admins only.</p>;
   async function onFile(f: File) {
+    try {
     const wb = XLSX.read(await f.arrayBuffer(), { cellDates: true }); const rows: any[][] = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-    const hi = rows.findIndex(r => r[0] === 'Full Name'); if (hi < 0) { setMsg('Header row "Full Name" not found.'); return; }
-    const H = rows[hi]; const col = (n: string) => H.indexOf(n); const out: any[] = [];
+    const hi = rows.findIndex(r => String(r[0]).trim().toLowerCase() === 'full name'); if (hi < 0) { setMsg('Header row "Full Name" not found.'); return; }
+    const H = rows[hi].map((h: any) => String(h).trim()); const col = (n: string) => H.indexOf(n); const out: any[] = [];
     for (const r of rows.slice(hi + 2)) {
       if (!r[0] || !r[col('ID Number')]) continue; const g = (n: string) => r[col(n)];
       const loc = String(g('Location') || g('Payroll Policy') || 'HQ').toLowerCase(); const b = branches.find((x: any) => x.name.toLowerCase() === loc) || branches.find((x: any) => x.name === 'HQ') || branches[0];
-      const kids = [0, 1, 2, 3].map(k => { const i = col('Dependent Child 1') + 4 * k; return { age: +r[i] || 0, oku: r[i + 1] && r[i + 1] !== 'Non-disabled', studying: yes(r[i + 2]) }; }).filter(c => r[col('Dependent Child 1') + 4 * [0,1,2,3].indexOf(0)] !== undefined && (c.age || c.oku));
+      const c0 = col('Dependent Child 1'); const kids = c0 < 0 ? [] : [0, 1, 2, 3].map(k => ({ age: +r[c0 + 4 * k] || 0, oku: !!r[c0 + 4 * k + 1] && r[c0 + 4 * k + 1] !== 'Non-disabled', studying: yes(r[c0 + 4 * k + 2]) })).filter(c => c.age || c.oku);
       out.push({ company_id: company.id, branch_id: b?.id, employee_code: g('Employee ID') || g('ID Number'), full_name: String(g('Full Name')).replace(/\s+/g, ' ').trim(), email: g('Email Address'), id_type: g('ID Type'), id_number: g('ID Number'), dob: dt(g('Date of Birth')), gender: g('Gender'), race: g('Race'), nationality: g('Nationality'), residential_status: g('Residential Status'), has_pr: yes(g('Has PR?')), ability_status: g('Ability Status'), marital_status: g('Marital Status'), spouse_ability: g("Spouse's Ability Status"), spouse_employment: g("Spouse's Employment Status"), phone: g('Phone Number'), address1: g('Address Line 1'), address2: g('Address Line 2'), address3: g('Address Line 3'), city: g('City'), postcode: String(g('Postcode')), state: g('State'), emergency_name: g('Emergency Contact Name'), emergency_phone: String(g('Emergency Contact Number')), emergency_relation: g('Emergency Contact Relation'), payment_method: g('Payment Method'), bank_name: g('Bank Name'), bank_account_name: g('Account Name'), bank_account_no: String(g('Account Number')), position: g('Position'), department: g('Department'), start_date: dt(g('Start Date')), last_day: dt(g('Last Day')), basic_salary: +g('Salary/Wage Amount (RM)') || 0, salary_frequency: g('Salary/Wage Frequency'), epf_no: String(g('EPF Number')), epf_contributing: yes(g('Contributing to EPF?')), epf_employee_rate: pct(g('Employee EPF Rate')), epf_vol_employee_rate: pct(g('Voluntary Employee EPF Rate') || '0'), epf_vol_employer_rate: pct(g('Voluntary Employer EPF Rate') || '0'), pcb_no: String(g('PCB Number')), pcb_borne_by_employer: yes(g('PCB Borne by Employer?')), socso_category: soc(g('SOCSO Contribution')), eis_contributing: yes(g('Contributing to EIS?')), hrdf_subject: true, children: kids });
     }
     setPrev(out); setMsg(`${out.length} rows ready (${out.filter(o => o.last_day).length} archived). Duplicates by IC are updated, not duplicated.`);
+    } catch (e: any) { setMsg('Import failed: ' + (e?.message || e)); }
   }
   async function commit() { const { error } = await supabase.from('employees').upsert(prev!, { onConflict: 'company_id,id_number' }); setMsg(error ? error.message : 'Imported.'); if (!error) { setPrev(null); load(); } }
   const shown = list.filter(e => (view === 'active') === !e.last_day);
