@@ -28,8 +28,18 @@ export default function Employees() {
   async function onFile(f: File) {
     setMsg(null); setPrev(null);
     try {
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); const rows: any[][] = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
-      const r = parseRows(rows, branches, company.id); if (r.error) { say(r.error, true); return; } setPrev(r);
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); let last = '';
+      // Some exports record a wrong sheet size (e.g. "A1:BV6" for a 233-row sheet) and readers then see only the first rows.
+      // So we measure the real size from the cells themselves, and try every sheet until one has the "Full Name" header.
+      for (const name of wb.SheetNames) {
+        const ws: any = wb.Sheets[name]; let R = 0, C = 0; for (const k of Object.keys(ws)) { if (k[0] === '!') continue; const a = XLSX.utils.decode_cell(k); if (a.r > R) R = a.r; if (a.c > C) C = a.c; }
+        const was = ws['!ref']; ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R, c: C } });
+        const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true }); const r = parseRows(rows, branches, company.id);
+        if (r.error) { last = r.error; continue; }
+        if (was && was !== ws['!ref']) r.warnings.unshift(`This file said its sheet is only ${was}; the real data was found (${ws['!ref']}) and read in full.`);
+        setPrev(r); return;
+      }
+      say(last || 'No sheet with a "Full Name" header was found.', true);
     } catch (e: any) { say('Could not read this file: ' + (e?.message || e), true); }
   }
   async function commit() {
