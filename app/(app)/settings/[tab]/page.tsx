@@ -4,7 +4,6 @@ import { useApp } from '@/lib/auth'; import { supabase } from '@/lib/supabase'; 
 export default function Settings() {
   const { tab } = useParams() as any; const { isAdmin, company, branches } = useApp(); const [msg, setMsg] = useState('');
   if (!isAdmin) return <p>Admins only.</p>;
-  if (!company) return <p>Company data not loaded.</p>;
   const ok = (e: any) => setMsg(e ? e.message : 'Saved. Reload to see changes.');
   return (<div className="space-y-3 max-w-3xl"><h1 className="text-xl font-semibold capitalize">{tab} settings</h1>{msg && <p className="text-sm">{msg}</p>}
     {tab === 'company' && <Company company={company} branches={branches} ok={ok} />}{tab === 'payroll' && <PayrollRates company={company} ok={ok} />}
@@ -36,5 +35,5 @@ function Users({ company, ok }: any) {
       <input className="inp" placeholder="Auth User UID" onChange={e => setF({ ...f, id: e.target.value.trim() })} /><input className="inp" placeholder="Display name" onChange={e => setF({ ...f, full_name: e.target.value })} />
       <select className="inp" onChange={e => setF({ ...f, role: e.target.value })}><option value="user">User</option><option value="admin">Admin</option></select>
       <select className="inp" onChange={e => setF({ ...f, employee_id: e.target.value || null })}><option value="">— link employee —</option>{emps.map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}</select>
-      <button className="btn" onClick={async () => { if (!f.id) { ok(new Error('Paste the Auth User UID first.')); return; } const { error } = await supabase.from('profiles').upsert({ ...f, company_id: company.id }); ok(error); load(); }}>Save login</button></div></>);
+      <button className="btn" onClick={async () => { const { error } = await supabase.from('profiles').upsert({ ...f, company_id: company.id }); ok(error); load(); }}>Save login</button></div></>);
 }
