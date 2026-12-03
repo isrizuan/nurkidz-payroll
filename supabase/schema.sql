@@ -1,0 +1,114 @@
+-- NUR KIDZ Payroll — Supabase schema + RLS. Run once in Supabase → SQL Editor.
+create extension if not exists "pgcrypto";
+
+create table companies (
+  id uuid primary key default gen_random_uuid(),
+  name text not null, reg_no text, epf_no text, socso_no text, lhdn_e_no text, hrdf_no text,
+  address text, logo_url text, jibble_url text default 'https://web.jibble.io/time-off/calendar',
+  created_at timestamptz default now()
+);
+create table branches (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies on delete cascade,
+  name text not null, address text, unique (company_id, name)
+);
+-- One profile per login (Supabase Auth). role: 'admin' | 'user'.
+create table profiles (
+  id uuid primary key references auth.users on delete cascade,
+  company_id uuid not null references companies,
+  role text not null default 'user' check (role in ('admin','user')),
+  employee_id uuid, full_name text
+);
+create table employees (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies,
+  branch_id uuid references branches,
+  employee_code text not null,                       -- e.g. EMP220
+  full_name text not null, email text, id_type text, id_number text, dob date, gender text, race text,
+  nationality text, residential_status text, has_pr boolean default false, ability_status text,
+  marital_status text, spouse_ability text, spouse_employment text,
+  phone text, address1 text, address2 text, address3 text, city text, postcode text, state text,
+  emergency_name text, emergency_phone text, emergency_relation text,
+  payment_method text, bank_name text, bank_account_name text, bank_account_no text,
+  position text, department text, start_date date, last_day date,   -- last_day null = active
+  basic_salary numeric(12,2) not null default 0, salary_frequency text default 'Monthly',
+  epf_no text, epf_contributing boolean default true, epf_employee_rate numeric(5,4) default 0.11,
+  epf_vol_employee_rate numeric(5,4) default 0, epf_vol_employer_rate numeric(5,4) default 0,
+  pcb_no text, pcb_borne_by_employer boolean default false,
+  socso_category text default 'CAT1' check (socso_category in ('CAT1','CAT2','NONE')),
+  eis_contributing boolean default true, hrdf_subject boolean default true,
+  children jsonb default '[]',                         -- [{name,dob,studying,oku}] up to 5
+  unique (company_id, id_number), unique (company_id, employee_code)
+);
+alter table profiles add constraint profiles_employee_fk foreign key (employee_id) references employees;
+
+create table statutory_settings (        -- editable rate tables (JSON shaped like PayrollSettings)
+  company_id uuid primary key references companies, settings jsonb not null, updated_at timestamptz default now()
+);
+create table payroll_items (             -- custom additions/deductions (OT x1.5, allowances …)
+  id uuid primary key default gen_random_uuid(), company_id uuid not null references companies,
+  name text not null, kind text not null check (kind in ('addition','deduction')),
+  formula text, taxable boolean default true, epf_subject boolean default true
+);
+create table payroll_runs (
+  id uuid primary key default gen_random_uuid(), company_id uuid not null references companies,
+  branch_id uuid references branches, period_year int not null, period_month int not null check (period_month between 1 and 12),
+  status text not null default 'draft' check (status in ('draft','finalized')), created_at timestamptz default now(),
+  unique (company_id, branch_id, period_year, period_month)
+);
+create table payslips (
+  id uuid primary key default gen_random_uuid(),
+  run_id uuid not null references payroll_runs on delete cascade,
+  company_id uuid not null references companies, employee_id uuid not null references employees,
+  basic numeric(12,2), additions numeric(12,2) default 0, unpaid_leave numeric(12,2) default 0, gross numeric(12,2),
+  epf_ee numeric(12,2), socso_ee numeric(12,2), eis_ee numeric(12,2), pcb numeric(12,2), zakat numeric(12,2) default 0,
+  other_deductions numeric(12,2) default 0, net_pay numeric(12,2),
+  epf_er numeric(12,2), socso_er numeric(12,2), eis_er numeric(12,2), hrdf numeric(12,2),
+  line_items jsonb default '[]', pcb_breakdown jsonb,
+  unique (run_id, employee_id)
+);
+
+-- ---------- Row-Level Security ----------
+create or replace function auth_company() returns uuid language sql stable security definer set search_path = public
+  as $$ select company_id from profiles where id = auth.uid() $$;
+create or replace function auth_is_admin() returns boolean language sql stable security definer set search_path = public
+  as $$ select coalesce((select role = 'admin' from profiles where id = auth.uid()), false) $$;
+create or replace function auth_employee() returns uuid language sql stable security definer set search_path = public
+  as $$ select employee_id from profiles where id = auth.uid() $$;
+
+alter table companies enable row level security;  alter table branches enable row level security;
+alter table profiles enable row level security;   alter table employees enable row level security;
+alter table statutory_settings enable row level security; alter table payroll_items enable row level security;
+alter table payroll_runs enable row level security; alter table payslips enable row level security;
+
+create policy co_read   on companies for select using (id = auth_company());
+create policy co_admin  on companies for all    using (id = auth_company() and auth_is_admin()) with check (id = auth_company() and auth_is_admin());
+create policy br_read   on branches  for select using (company_id = auth_company());
+create policy br_admin  on branches  for all    using (company_id = auth_company() and auth_is_admin()) with check (company_id = auth_company() and auth_is_admin());
+create policy pf_self   on profiles  for select using (id = auth.uid() or (company_id = auth_company() and auth_is_admin()));
+create policy pf_admin  on profiles  for all    using (company_id = auth_company() and auth_is_admin()) with check (company_id = auth_company() and auth_is_admin());
+create policy em_admin  on employees for all    using (company_id = auth_company() and auth_is_admin()) with check (company_id = auth_company() and auth_is_admin());
+create policy em_self_r on employees for select using (id = auth_employee());
+create policy ss_admin  on statutory_settings for all using (company_id = auth_company() and auth_is_admin()) with check (company_id = auth_company() and auth_is_admin());
+create policy pi_admin  on payroll_items for all using (company_id = auth_company() and auth_is_admin()) with check (company_id = auth_company() and auth_is_admin());
+create policy pr_admin  on payroll_runs  for all using (company_id = auth_company() and auth_is_admin()) with check (company_id = auth_company() and auth_is_admin());
+create policy ps_admin  on payslips      for all using (company_id = auth_company() and auth_is_admin()) with check (company_id = auth_company() and auth_is_admin());
+create policy ps_self   on payslips      for select using (employee_id = auth_employee()
+  and exists (select 1 from payroll_runs r where r.id = run_id and r.status = 'finalized'));
+
+-- Staff may edit ONLY personal fields on their own row, via this function (salary/role/branch stay admin-only).
+create or replace function update_my_profile(p_phone text, p_address1 text, p_address2 text, p_address3 text, p_city text,
+  p_postcode text, p_state text, p_em_name text, p_em_phone text, p_em_relation text, p_bank text, p_acc_name text,
+  p_acc_no text, p_marital text) returns void language sql security definer set search_path = public as $$
+  update employees set phone=p_phone, address1=p_address1, address2=p_address2, address3=p_address3, city=p_city,
+    postcode=p_postcode, state=p_state, emergency_name=p_em_name, emergency_phone=p_em_phone,
+    emergency_relation=p_em_relation, bank_name=p_bank, bank_account_name=p_acc_name, bank_account_no=p_acc_no,
+    marital_status=p_marital where id = auth_employee();
+$$;
+
+-- ---------- Seed ----------
+insert into companies (name, reg_no, lhdn_e_no) values ('NUR KIDZ SDN BHD','1124418-V','E9122931404');
+insert into branches (company_id, name) select id, b from companies, unnest(array['HQ','NUR KIDZ SDN BHD','NUR KIDZ SDN BHD 2']) b;
+-- After creating your first user in Auth → Users, promote them:
+--   insert into profiles (id, company_id, role, full_name)
+--   select '<AUTH_USER_UUID>', id, 'admin', 'Your Name' from companies limit 1;

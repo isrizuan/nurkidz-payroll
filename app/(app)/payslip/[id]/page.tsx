@@ -1,0 +1,26 @@
+'use client';
+import { useEffect, useState } from 'react'; import { useParams } from 'next/navigation';
+import { useApp } from '@/lib/auth'; import { supabase } from '@/lib/supabase'; import { fmt, MONTHS, ringgitWords } from '@/lib/util';
+export default function Payslip() {
+  const { id } = useParams() as any; const { company, branches } = useApp(); const [p, setP] = useState<any>(null); const [ytd, setYtd] = useState<any>({});
+  useEffect(() => { (async () => {
+    const { data } = await supabase.from('payslips').select('*, employees(*), payroll_runs(period_year,period_month,status)').eq('id', id).single(); setP(data); if (!data) return;
+    const { data: all } = await supabase.from('payslips').select('gross,epf_ee,socso_ee,eis_ee,pcb,payroll_runs!inner(period_year,period_month)').eq('employee_id', data.employee_id).eq('payroll_runs.period_year', data.payroll_runs.period_year).lte('payroll_runs.period_month', data.payroll_runs.period_month);
+    const s = (k: string) => (all || []).reduce((a: number, x: any) => a + +x[k], 0); setYtd({ g: s('gross'), epf: s('epf_ee'), so: s('socso_ee'), eis: s('eis_ee'), pcb: s('pcb') });
+  })(); }, [id]);
+  if (!p) return <p>Loading…</p>;
+  const e = p.employees, br = branches.find((b: any) => b.id === e.branch_id); const per = p.payroll_runs;
+  const last = new Date(per.period_year, per.period_month, 0).getDate(); const erTotal = +p.epf_er + +p.socso_er + +p.eis_er + +p.hrdf;
+  const R = (a: string, b: any) => <tr><td>{a}</td><td className="text-right">{fmt(b)}</td></tr>;
+  return (<div className="max-w-3xl mx-auto"><button className="btn no-print mb-3" onClick={() => window.print()}>Print / Save as PDF</button>
+    <div className="bg-white border p-6 text-sm relative"><div className="absolute right-4 top-4 text-xs border px-2 py-0.5 text-slate-500">CONFIDENTIAL</div>
+      <div className="border-b pb-2 mb-3"><div className="text-lg font-bold">{company.name} ({company.reg_no})</div><div>{br?.name} {br?.address || company.address}</div>
+        <div className="font-semibold mt-1">PAYSLIP — {MONTHS[per.period_month - 1]} {per.period_year} (01/{String(per.period_month).padStart(2, '0')} – {last}/{String(per.period_month).padStart(2, '0')}/{per.period_year})</div></div>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-0.5 mb-3">{[['Name', e.full_name], ['Employee ID', e.employee_code], ['NRIC/Passport', e.id_number], ['Position', e.position], ['Branch', br?.name], ['EPF No.', e.epf_no], ['LHDN/PCB No.', e.pcb_no], ['Bank', e.bank_name], ['Account Holder', e.bank_account_name], ['Account No.', e.bank_account_no]].map(([a, b]) => <div key={a}><span className="text-slate-500">{a}: </span>{b}</div>)}</div>
+      <div className="grid grid-cols-2 gap-4"><table className="w-full"><thead><tr><th colSpan={2}>Earnings (RM)</th></tr></thead><tbody>{R('Basic Salary', p.basic)}{R('Overtime / Allowances / Incentives', p.additions)}{R('Unpaid Leave', -p.unpaid_leave)}<tr className="font-bold"><td>Total Gross Pay</td><td className="text-right">{fmt(p.gross)}</td></tr></tbody></table>
+        <table className="w-full"><thead><tr><th colSpan={2}>Deductions (RM)</th></tr></thead><tbody>{R('EPF (Employee)', p.epf_ee)}{R('SOCSO (Employee)', p.socso_ee)}{R('EIS (Employee)', p.eis_ee)}{R('PCB / MTD', p.pcb)}{R('Zakat', p.zakat)}{R('Other Deductions', p.other_deductions)}<tr className="font-bold"><td>Total Deductions</td><td className="text-right">{fmt(+p.gross - +p.net_pay)}</td></tr></tbody></table></div>
+      <div className="border-2 border-slate-800 p-3 my-3"><div className="text-lg font-bold">NET PAY: RM {fmt(p.net_pay)}</div><div className="text-xs">{ringgitWords(+p.net_pay)}</div></div>
+      <div className="border p-2 text-xs"><b>Employer Contributions:</b> EPF {fmt(p.epf_er)} · SOCSO {fmt(p.socso_er)} · EIS {fmt(p.eis_er)} · HRDF (1%) {fmt(p.hrdf)} · <b>Total {fmt(erTotal)}</b>
+        <div className="mt-1"><b>YTD:</b> Gross {fmt(ytd.g)} · EPF {fmt(ytd.epf)} · SOCSO {fmt(ytd.so)} · EIS {fmt(ytd.eis)} · PCB {fmt(ytd.pcb)}</div></div>
+      <p className="text-[10px] text-slate-500 mt-2">This is a computer-generated payslip and does not require a signature.</p></div></div>);
+}
