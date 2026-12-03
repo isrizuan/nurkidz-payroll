@@ -37,6 +37,14 @@ You need: a free GitHub account, a free Supabase account, a free Vercel account.
 5. Payslip: open from Reports (admin) or Dashboard (staff) → **Print / Save as PDF**.
 
 
+## What's new in v2
+- **Dashboard (admin):** click any month in the trend chart → PayrollPanda-style *Payroll Summary* (Net salaries, Total cost, Employee contributions: EPF/SOCSO/EIS/PCB, Employer contributions: EPF/SOCSO/EIS/HRDF, with totals).
+- **Payroll tab:** the same summary beside the table (live while calculating, or saved figures for the month); per-employee employer columns (EPF/SOCSO/EIS/HRDF) and a totals row. Reports also shows the summary.
+- **No rounding of totals:** summary totals are added in exact sen (4999.75 stays 4999.75, never 4999.80).
+- **English / Bahasa Malaysia:** EN | BM switch at the top right (next to the branch selector, also on the login page). Choice is remembered per browser. Payslip amount-in-words follows the language.
+- **Logo:** upload `logo_nurkidz.jpg` into the repo's `public/` folder (sidebar, login, payslip, browser tab icon).
+- No database change is needed for v2.
+
 ## Troubleshooting (read this first if something does not work)
 - **Import stops, or "column … does not exist" / "import_key"**: run `supabase/patch3_employees_forms.sql` in the Supabase SQL Editor (safe to repeat), then import again.
 - **"permission denied for table companies"** (or any "permission denied for table …"): Supabase → SQL Editor → paste ALL of `supabase/fix_permissions.sql` → Run. Safe to run again, never deletes data. Then press **Try again** in the app.
