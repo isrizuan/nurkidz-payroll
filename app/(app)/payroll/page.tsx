@@ -14,6 +14,8 @@ export default function Payroll() {
   if (!isAdmin) return <p>Admins only.</p>;
   const locked = run?.status === 'finalized';
   async function calculate() {
+    if (!emps.length) { setMsg('No employees to calculate. Import employees first (Employees → Import).'); return; }
+    setMsg('');
     const S = await loadSettings(company.id);
     const { data: prev } = await supabase.from('payslips').select('employee_id,gross,epf_ee,pcb,zakat,payroll_runs!inner(period_year,period_month)').eq('payroll_runs.period_year', y).lt('payroll_runs.period_month', m);
     const ytd: any = {}; (prev || []).forEach((p: any) => { const o = (ytd[p.employee_id] ||= { g: 0, k: 0, p: 0, z: 0 }); o.g += +p.gross; o.k += +p.epf_ee; o.p += +p.pcb; o.z += +p.zakat; });
@@ -27,7 +29,7 @@ export default function Payroll() {
     let r = run; if (!r) { const { data, error } = await supabase.from('payroll_runs').insert({ company_id: company.id, period_year: y, period_month: m }).select().single(); if (error) { setMsg(error.message); return; } r = data; }
     const recs = rows.map(({ e, i, res }) => ({ run_id: r.id, company_id: company.id, employee_id: e.id, basic: e.basic_salary, additions: +(i.add || 0), unpaid_leave: res.unpaidLeave, gross: res.gross, epf_ee: res.epf.employee, socso_ee: res.socso.employee, eis_ee: res.eis.employee, pcb: res.pcb, zakat: res.zakat, other_deductions: +(i.ded || 0), net_pay: res.netPay, epf_er: res.epf.employer, socso_er: res.socso.employer, eis_er: res.eis.employer, hrdf: res.hrdf }));
     const { error } = await supabase.from('payslips').upsert(recs, { onConflict: 'run_id,employee_id' }); if (error) { setMsg(error.message); return; }
-    if (final) { await supabase.from('payroll_runs').update({ status: 'finalized' }).eq('id', r.id); r = { ...r, status: 'finalized' }; }
+    if (final) { const { error: fe } = await supabase.from('payroll_runs').update({ status: 'finalized' }).eq('id', r.id); if (fe) { setMsg(fe.message); return; } r = { ...r, status: 'finalized' }; }
     setRun(r); setMsg(final ? 'Finalized — staff can now see their payslips.' : 'Draft saved.');
   }
   const set = (id: string, k: string, v: string) => setInp({ ...inp, [id]: { ...inp[id], [k]: v } });

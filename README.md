@@ -4,7 +4,7 @@ You need: a free GitHub account, a free Supabase account, a free Vercel account.
 
 ## Step 1 — Database (Supabase)
 1. supabase.com → **New project** (Free plan). Save the database password somewhere safe. Wait ~2 min.
-2. Left menu **SQL Editor → New query** → open `supabase/schema.sql`, paste ALL of it → **Run**. (Run it only once.)
+2. Left menu **SQL Editor → New query** → open `supabase/schema.sql`, paste ALL of it → **Run**. (Run it only once. If you already did, run `supabase/fix_permissions.sql` instead.)
 3. **Project Settings → API**: copy the **Project URL** and the **anon public** key. (Never use the service_role key.)
 
 ## Step 2 — Upload the code to GitHub (no git needed)
@@ -35,6 +35,14 @@ You need: a free GitHub account, a free Supabase account, a free Vercel account.
 3. **Payroll**: pick month → enter unpaid-leave days/additions → **Calculate** → **Save draft** → compare with PayrollPanda → **Finalize**.
 4. **Staff logins**: create each in Supabase Authentication → Users, then **Settings → Manage Users**: paste the UID, pick role *User* and link the employee. Staff then see only their own dashboard and payslips.
 5. Payslip: open from Reports (admin) or Dashboard (staff) → **Print / Save as PDF**.
+
+
+## Troubleshooting (read this first if something does not work)
+- **"permission denied for table companies"** (or any "permission denied for table …"): Supabase → SQL Editor → paste ALL of `supabase/fix_permissions.sql` → Run. Safe to run again, never deletes data. Then press **Try again** in the app.
+- **"Your login has no profile yet"**: the screen shows the exact SQL (with your UID) to run once.
+- **Staff cannot see payslips**: the same `fix_permissions.sql` repairs this. Payslips only appear after the admin presses **Finalize**.
+- **White page / "not connected to the database"**: add the two Environment Variables in Vercel, then **Redeploy** (changing variables does not apply until you redeploy).
+- Settings pages: use the tabs at the top of Settings, or the sidebar. Every Save now shows either "Saved." or the real error text.
 
 ## Updating later
 Edit a file on GitHub (or upload a new version) → Vercel redeploys automatically.

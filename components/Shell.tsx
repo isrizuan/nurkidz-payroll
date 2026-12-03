@@ -11,7 +11,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {L('/dashboard', 'Dashboard')}
       {isAdmin && <>{L('/employees', 'Employees')}{L('/payroll', 'Payroll')}{L('/forms', 'Forms')}{L('/reports', 'Reports')}</>}
       {L('/leave', 'Leave & Holiday')}
-      {isAdmin && <><button onClick={() => setSt(!st)} className="w-full text-left rounded px-3 py-2 text-sm text-slate-300 hover:bg-slate-700">Settings {st ? '▾' : '▸'}</button>
+      {isAdmin && <><div className="flex"><Link href="/settings/company" onClick={() => setSt(true)} className={`flex-1 rounded px-3 py-2 text-sm ${path.startsWith('/settings') ? 'text-white font-medium' : 'text-slate-300 hover:bg-slate-700'}`}>Settings</Link><button aria-label="Toggle settings menu" onClick={() => setSt(!st)} className="rounded px-2 text-slate-300 hover:bg-slate-700">{st ? '▾' : '▸'}</button></div>
         {st && <>{L('/settings/company', 'Company Settings', true)}{L('/settings/payroll', 'Payroll Settings', true)}{L('/settings/integrations', 'Integrations', true)}{L('/settings/users', 'Manage Users', true)}</>}</>}
     </aside>}
     <div className="flex-1 min-w-0">

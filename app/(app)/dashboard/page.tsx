@@ -8,8 +8,8 @@ export default function Dashboard() {
     setRows(data || []);
     if (isAdmin) { let q = supabase.from('employees').select('id', { count: 'exact', head: true }).is('last_day', null); if (branch !== 'all') q = q.eq('branch_id', branch); const { count } = await q; setHeads(count || 0); }
   })(); }, [branch, isAdmin]);
-  const key = (p: any) => p.payroll_runs.period_year * 100 + p.payroll_runs.period_month;
-  const list = rows.filter(p => isAdmin ? (branch === 'all' || p.employees?.branch_id === branch) : true);
+  const key = (p: any) => (p.payroll_runs?.period_year || 0) * 100 + (p.payroll_runs?.period_month || 0);
+  const list = rows.filter(p => p.payroll_runs && (isAdmin ? (branch === 'all' || p.employees?.branch_id === branch) : true));
   if (!isAdmin) {
     const mine = [...list].sort((a, b) => key(b) - key(a)); const yr = new Date().getFullYear(); const ytd = mine.filter(p => p.payroll_runs.period_year === yr);
     const sum = (f: string) => ytd.reduce((a, p) => a + +p[f], 0);

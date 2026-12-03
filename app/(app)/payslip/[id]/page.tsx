@@ -4,11 +4,12 @@ import { useApp } from '@/lib/auth'; import { supabase } from '@/lib/supabase'; 
 export default function Payslip() {
   const { id } = useParams() as any; const { company, branches } = useApp(); const [p, setP] = useState<any>(null); const [ytd, setYtd] = useState<any>({});
   useEffect(() => { (async () => {
-    const { data } = await supabase.from('payslips').select('*, employees(*), payroll_runs(period_year,period_month,status)').eq('id', id).single(); setP(data); if (!data) return;
+    const { data } = await supabase.from('payslips').select('*, employees(*), payroll_runs(period_year,period_month,status)').eq('id', id).maybeSingle(); setP(data || false); if (!data) return;
     const { data: all } = await supabase.from('payslips').select('gross,epf_ee,socso_ee,eis_ee,pcb,payroll_runs!inner(period_year,period_month)').eq('employee_id', data.employee_id).eq('payroll_runs.period_year', data.payroll_runs.period_year).lte('payroll_runs.period_month', data.payroll_runs.period_month);
     const s = (k: string) => (all || []).reduce((a: number, x: any) => a + +x[k], 0); setYtd({ g: s('gross'), epf: s('epf_ee'), so: s('socso_ee'), eis: s('eis_ee'), pcb: s('pcb') });
   })(); }, [id]);
-  if (!p) return <p>Loading…</p>;
+  if (p === null) return <p>Loading…</p>;
+  if (p === false || !p.employees || !p.payroll_runs) return <p>Payslip not found, or you do not have access to it.</p>;
   const e = p.employees, br = branches.find((b: any) => b.id === e.branch_id); const per = p.payroll_runs;
   const last = new Date(per.period_year, per.period_month, 0).getDate(); const erTotal = +p.epf_er + +p.socso_er + +p.eis_er + +p.hrdf;
   const R = (a: string, b: any) => <tr><td>{a}</td><td className="text-right">{fmt(b)}</td></tr>;
